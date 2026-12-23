@@ -1,11 +1,11 @@
 import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
-import {Activity, ArrowDownRight, Boxes, CheckCircle2, CircleAlert, ClipboardPaste, CloudOff, Download, FileCode2, FileJson, FileText, FolderOpen, GitBranch, Layers3, Play, ShieldCheck, SlidersHorizontal, Timer, UploadCloud, X} from 'lucide-react'
+import {Activity, ArrowDownRight, Boxes, ChartBar, CheckCircle2, CircleAlert, ClipboardPaste, CloudOff, Download, FileCode2, FileJson, FileText, FolderOpen, GitBranch, Layers3, Play, ShieldCheck, SlidersHorizontal, Timer, UploadCloud, X} from 'lucide-react'
 import {Graph} from './Graph'
-import {CostChart} from './CostChart'
-import {CopySummary, Inspector, Panels, Source, download} from './Panels'
+import {CostChart, Overview} from './CostChart'
+import {CopySummary, Inspector, Panels, Relations, Source, download} from './Panels'
 import {audit,type Finding,type Lang} from './lib/auditor'
-import {parseWorkflow,defaults,costBreakdown,type Job} from './lib/workflow'
-import {dropped,yamlFile,type Input} from './lib/input'
+import {parseWorkflow,defaults,costBreakdown,workspaceLinks,workspaceOverview,type Job} from './lib/workflow'
+import {dropped,importEntry,yamlFile,type Input,type ImportEntry} from './lib/input'
 import {diagnosticText,report} from './lib/report'
 import {demos} from './demo'
 
@@ -17,7 +17,7 @@ function Modal({title,close,children,wide=false}:{title:string;close:()=>void;ch
     <div className="pad">{children}</div></div>
   </dialog>
 }
-type Dialog = 'paste'|'rates'|'export'|'job'|'estimate'|'path'|'runs'
+type Dialog = 'paste'|'rates'|'export'|'job'|'estimate'|'path'|'runs'|'overview'
 export function App() {
   const [lang,language]=useState<Lang>('zh')
   const zh=lang==='zh'
@@ -37,10 +37,19 @@ export function App() {
     return {w,issues:audit(w)}
   }),[inputs])
   const {w,issues}=data[index]
+  const links=useMemo(()=>workspaceLinks(data.map(item=>item.w)),[data])
+  const calls=links.calls.filter(c=>c.callerIndex===index)
+  const incoming=links.calls.filter(c=>c.targetIndex===index)
+  const overviewTitle=t('工作流总览','All workflows')
   const costs=useMemo(()=>costBreakdown(w,rates),[w,rates])
   const stats=costs.totals
   const close=()=>show(undefined)
   const open=(job?:Job,focus?:Finding)=>{setInspect({job,focus});show('job')}
+  function jump(i:number,job?:string) {
+    select(i)
+    if (job) open(data[i].w.jobs.find(j=>j.id===job))
+    else close()
+  }
   const fmt=(v:number)=>v.toLocaleString(zh?'zh-CN':'en',{maximumFractionDigits:4})
   const min=t('分钟','min')
   const demo=inputs===demos
@@ -56,11 +65,12 @@ export function App() {
     replace([...next,...items]);select(start)
   }
   const limit=t('请选择 YAML 文件，单个 ≤ 512 KiB，合计 ≤ 2 MiB，最多 50 个。','Select YAML files up to 512 KiB each, 2 MiB total and 50 files.')
-  async function read(files:Promise<File[]>|File[]) {
+  async function read(files:Promise<ImportEntry[]>|File[]) {
     try{
-      const items=(await files).filter(f=>yamlFile(f.name))
-      if(!items.length || items.length>50 || items.some(f=>f.size>524288) || items.reduce((n,f)=>n+f.size,0)>2097152) throw Error()
-      add(await Promise.all(items.map(async f=>({file:f.name,source:await f.text()}))))
+      const entries=Array.isArray(files)?files.map(f=>importEntry(f)):await files
+      const items=entries.filter(f=>yamlFile(f.file))
+      if(!items.length || items.length>50 || items.some(f=>f.blob.size>524288) || items.reduce((n,f)=>n+f.blob.size,0)>2097152) throw Error()
+      add(await Promise.all(items.map(async ({file,blob})=>({file,source:await blob.text()}))))
     }catch{fail(limit)}
   }
   const assumptions=t('每次触发的静态估算，假设所有条件成立。不含排队、重试及被调用工作流内部任务。','Per trigger assuming all conditions pass. Excludes queues, retries and called workflow internals.')
@@ -85,6 +95,7 @@ export function App() {
     <div className="workspace">
     <aside>
       <div className="sidehead"><h2><FolderOpen/>{t('工作流','Workflows')}</h2><b>{data.length}</b></div>
+      <button className="outline overviewButton" aria-haspopup="dialog" onClick={()=>show('overview')}><ChartBar/>{overviewTitle}</button>
       <div className="files">{data.map(({w:item,issues:flags},i)=>
         <div key={i} className={'file '+(i===index?'current':'')}>
           <button onClick={()=>select(i)} title={item.file}><FileCode2/><span>{item.file}</span>
@@ -111,9 +122,10 @@ export function App() {
     <main key={index+'-'+w.file+'-'+inputs.length}>
       {error && <button role="alert" className="notice" onClick={()=>fail('')}>{error}<X/></button>}
       <div className="heading"><h1>{w.name}</h1>{demo && <span className="sample">{t('示例','Demo')}</span>}
-        {!invalid && <CopySummary key={lang+JSON.stringify(rates)} w={w} rates={rates} lang={lang}/>}
+        {!invalid && <CopySummary key={lang+JSON.stringify(rates)} w={w} rates={rates} lang={lang} calls={calls}/>}
       </div>
-      <div className="metadata"><FileCode2/>.github/workflows/{w.file}<span className="divider"/><GitBranch/>{w.triggers.join('  ·  ')||'—'}</div>
+      <div className="metadata"><FileCode2/>{w.file.includes('/')?w.file:'.github/workflows/'+w.file}<span className="divider"/><GitBranch/>{w.triggers.join('  ·  ')||'—'}</div>
+      <Relations calls={calls} incoming={incoming} zh={zh} jump={jump}/>
       {w.diagnostics.map((d,i)=><p key={i} className="notice">L{d.line} · {d.code} · {diagnosticText(d,zh)}</p>)}
       {w.complex && <p className="notice">{t('包含锚点、别名或合并键。引用位置和继承字段可能不完整，补丁已停用。','Anchors, aliases or merge keys found. Source locations and inherited fields may be incomplete. Patching disabled.')}</p>}
       {partial && <p className="notice">{t('部分估算。未知运行器不计成本，动态矩阵不计次数。','Partial estimates. Unknown runners excluded from cost, dynamic matrices from counts.')}</p>}
@@ -124,14 +136,19 @@ export function App() {
           <button onClick={()=>show('estimate')}><span><Activity/>{t('加权用量','Weighted usage')}</span><strong>{fmt(stats.weighted)} <em>{min}</em></strong><small>{t('每次触发 · 模拟','per trigger · model')}</small></button>
           <button onClick={()=>show('estimate')}><span><ArrowDownRight/>{t('转用 Linux 可省','Linux scenario')}</span><strong>{fmt(stats.delta)} <em>{min}</em></strong><small>{t('假设耗时相同','same duration')}</small></button>
         </div>
-        <Graph w={w} zh={zh} rates={rates} issues={issues} open={open}/>
+        <Graph w={w} zh={zh} rates={rates} issues={issues} open={open} calls={calls} jump={jump}/>
         <CostChart costs={costs} zh={zh} fmt={fmt}/>
         <Panels w={w} issues={issues} lang={lang} open={f=>open(w.jobs.find(j=>j.id===f.job),f)}/>
         <footer><CloudOff/>{assumptions} {note}</footer>
       </>}
       {invalid && <Source w={w} line={w.diagnostics.at(-1)?.line}/>}
     </main></div>
-    {dialog==='job' && <Modal {...modalProps} wide title={inspect.job?.id||w.file}><Inspector {...inspect} w={w} lang={lang} issues={issues}/></Modal>}
+    {dialog==='overview' && <Modal {...modalProps} wide title={overviewTitle}>
+      <Overview rows={workspaceOverview(data,rates,links)} selected={index} jump={jump} zh={zh} fmt={fmt}/>
+    </Modal>}
+    {dialog==='job' && <Modal {...modalProps} wide title={inspect.job?.id||w.file}>
+      <Inspector {...inspect} w={w} lang={lang} issues={issues} call={calls.find(c=>c.job===inspect.job?.id)} jump={jump}/>
+    </Modal>}
     {dialog==='paste' && <Modal {...modalProps} wide title={t('粘贴 YAML','Paste YAML')}>
       <textarea autoFocus value={draft} spellCheck={false} placeholder="name: CI" onChange={e=>write(e.target.value)}/>
       <button className="primary" disabled={!draft.trim()} onClick={()=>{
@@ -152,7 +169,7 @@ export function App() {
       </form>
     </Modal>}
     {dialog==='export' && <Modal {...modalProps} title={t('导出报告','Export report')}>
-      <p>{t('包含所有工作流的名称、任务、估算和诊断。分享前请检查敏感信息。','Includes all workflow names, job IDs, estimates and diagnostics. Review before sharing.')}</p>
+      <p>{t('包含所有工作流的名称、任务、调用引用、估算和诊断。分享前请检查敏感信息。','Includes all workflow names, job IDs, reusable workflow references, estimates and diagnostics. Review before sharing.')}</p>
       <div className="options">{(['html','json'] as const).map(format=><button key={format} className="outline" onClick={()=>{
         download('gha-lens.'+format,report(data.map(d=>d.w),rates,lang,format),format==='html'?'text/html':'application/json')
       }}>{format==='html'?<FileText/>:<FileJson/>}{format.toUpperCase()}</button>)}</div>

@@ -2,8 +2,8 @@ import {useEffect, useMemo, useState} from 'react'
 import {CheckCircle2, ChevronRight, Copy, Download, FileDiff, FileCode2, ScanSearch} from 'lucide-react'
 import {detail,title,type Finding,type Lang,type Rule} from './lib/auditor'
 import {patch} from './lib/patcher'
-import {str,type Workflow,type Job,type Rates} from './lib/workflow'
-import {markdownSummary} from './lib/report'
+import {str,type Workflow,type WorkflowCall,type Job,type Rates} from './lib/workflow'
+import {callStatus,markdownSummary} from './lib/report'
 
 export function download(file:string,content:string,type='text/plain') {
   const url=URL.createObjectURL(new Blob([content],{type:type+';charset=utf-8'}))
@@ -14,7 +14,7 @@ export function download(file:string,content:string,type='text/plain') {
   setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 
-export function CopySummary({w,rates,lang}:{w:Workflow;rates:Rates;lang:Lang}) {
+export function CopySummary({w,rates,lang,calls}:{w:Workflow;rates:Rates;lang:Lang;calls:WorkflowCall[]}) {
   const zh=lang==='zh'
   const [status,setStatus]=useState<'ready'|'copied'|'fallback'>('ready')
   useEffect(()=>{
@@ -24,7 +24,7 @@ export function CopySummary({w,rates,lang}:{w:Workflow;rates:Rates;lang:Lang}) {
   },[status])
   return <div className="copySummary">
     <button className="outline" onClick={async()=>{
-      const summary=markdownSummary(w,rates,lang)
+      const summary=markdownSummary(w,rates,lang,calls)
       try {
         await navigator.clipboard.writeText(summary)
         setStatus('copied')
@@ -36,7 +36,7 @@ export function CopySummary({w,rates,lang}:{w:Workflow;rates:Rates;lang:Lang}) {
     </button>
     {status==='fallback' && <>
       <small role="status">{zh?'无法访问剪贴板':'Clipboard unavailable'}</small>
-      <button className="outline" onClick={()=>download(w.file+'.md',markdownSummary(w,rates,lang),'text/markdown')}><Download/>.md</button>
+      <button className="outline" onClick={()=>download(w.file+'.md',markdownSummary(w,rates,lang,calls),'text/markdown')}><Download/>.md</button>
     </>}
   </div>
 }
@@ -107,14 +107,41 @@ export function Panels(props:Props & {open:(f:Finding)=>void}) {
   </section>
 }
 
-export function Inspector({w,issues,lang,job,focus}:Props & {job?:Job;focus?:Finding}) {
+type LinkProps={zh:boolean;jump:(index:number,job?:string)=>void}
+function Target({call,zh,jump}:{call:WorkflowCall}&LinkProps) {
+  const index=call.targetIndex
+  const label=<>→ {call.target} · {callStatus(call,zh)}</>
+  return index===undefined ? <span>{label}</span> :
+    <button onClick={()=>jump(index)} title={call.uses}>{label}</button>
+}
+
+export function Relations({calls,incoming,zh,jump}:LinkProps & {calls:WorkflowCall[];incoming:WorkflowCall[]}) {
+  const [expanded,setExpanded]=useState(false)
+  if (!calls.length && !incoming.length) return null
+  const links=[...incoming,...calls]
+  return <div className="relations">
+    {(expanded?links:links.slice(0,3)).map((c,i)=>i<incoming.length ?
+      <button key={i} onClick={()=>jump(c.callerIndex,c.job)}>{zh?'调用方':'Called by'} {c.caller} / {c.job}</button> :
+      <span key={i} className="relation">{c.job} <Target call={c} zh={zh} jump={jump}/></span>)}
+    {links.length>3 && <button aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+      {expanded?(zh?'收起':'Less'):'+'+(links.length-3)}
+    </button>}
+  </div>
+}
+
+export function Inspector({w,issues,lang,job,focus,call,jump}:Props & {job?:Job;focus?:Finding;call?:WorkflowCall;jump:LinkProps['jump']}) {
   const [current,choose]=useState(focus)
   const zh=lang==='zh'
   return <>
     {job && <>
       <p className="muted">{job.needs.length?'needs → '+job.needs.join(', ') : (zh?'起始任务':'Entry job')} · L{job.line}–{job.end}</p>
-      <h3>{zh?'执行步骤':'Steps'}</h3>
-      <ol>{job.steps.map((s,i)=><li key={i}><code>{str(s.raw.name)||s.uses||s.run}</code></li>)}</ol>
+      {call ? <>
+        <h3>{zh?'可复用工作流':'Reusable workflow'}</h3>
+        <div className="relations"><Target call={call} zh={zh} jump={jump}/></div>
+      </> : <>
+        <h3>{zh?'执行步骤':'Steps'}</h3>
+        <ol>{job.steps.map((s,i)=><li key={i}><code>{str(s.raw.name)||s.uses||s.run}</code></li>)}</ol>
+      </>}
       {job.matrix && <details><summary>{zh?'矩阵组合':'Matrix combinations'} ({job.dynamic?'?':job.runs.length})</summary>
         {job.runs.map((r,i)=><p key={i}><code>{r.label} · {JSON.stringify(r.values)}</code></p>)}</details>}
     </>}

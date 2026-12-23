@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react'
 import { Box, CheckCheck, FileBarChart, FlaskConical, Maximize, Minus, PackageOpen, Plus, Workflow as Flow, Route, CircleDollarSign, Terminal, Grid2X2 } from 'lucide-react'
-import type { Workflow, Job, Rates } from './lib/workflow'
+import type { Workflow, WorkflowCall, Job, Rates } from './lib/workflow'
+import {callStatus} from './lib/report'
 import type { Finding } from './lib/auditor'
 
-type Props = { w:Workflow; rates:Rates; issues:Finding[]; zh:boolean; open:(j:Job)=>void }
+type Props = { w:Workflow; rates:Rates; issues:Finding[]; zh:boolean; open:(j:Job)=>void; calls:WorkflowCall[]; jump:(index:number)=>void }
 const icons = {prepare:PackageOpen,lint:CheckCheck,test:FlaskConical,build:Box,report:FileBarChart}
 const width = 214, height = 88
-export function Graph({w,rates,issues,zh,open}:Props) {
+export function Graph({w,rates,issues,zh,open,calls,jump}:Props) {
   const [critical,setCritical] = useState(false)
   const [risk,setRisk] = useState(true)
   const [expand,setExpand] = useState(false)
@@ -81,6 +82,8 @@ export function Graph({w,rates,issues,zh,open}:Props) {
             const single = key!==j.id
             const hot=risk && flags.some(f=>['expensive','explosion'].includes(f.rule))
             const chosen=critical && w.path.includes(j.id)
+            const call=calls.find(c=>c.job===j.id)
+            const target=call?.targetIndex
             return <foreignObject key={key} x={pos.x-5} y={pos.y-5} width={width+10} height={height+10}>
               <button onClick={()=>open(j)} className={`node ${hot?'hot':''} ${chosen?'chosen':''}`} title={single?key+' '+JSON.stringify(runs[0].values):j.id}>
                 <span className="nodehead"><span className="nodeicon"><Icon/></span>
@@ -88,10 +91,16 @@ export function Graph({w,rates,issues,zh,open}:Props) {
                   {!single && j.matrix && <strong>×{j.dynamic?'?':j.runs.length}</strong>}
                   {!!flags.length && <i className={flags[0].severity}/>}
                 </span>
+                {call ? <span className="nodedata">{target===undefined &&
+                  <span title={call.uses}>{callStatus(call,zh)} · {call.target}</span>}</span> :
                 <span className="nodedata"><span>{j.raw.uses?'reusable':labels.length>1?'mixed':labels[0]||'—'}</span>
                   <em>{factors.length===1?factors[0]:'?'}×</em>
-                  <small>{j.steps.length} {zh?'步':'steps'}</small></span>
+                  <small>{j.steps.length} {zh?'步':'steps'}</small></span>}
               </button>
+              {call && target!==undefined && <button className="callBadge" onClick={()=>jump(target)}
+                title={call.uses+' · '+callStatus(call,zh)}>
+                <span>{call.cycle || call.status!=='resolved'?'⚠ ':''}→ {call.target}</span>
+              </button>}
             </foreignObject>
           })}
         </g>

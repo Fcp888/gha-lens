@@ -34,6 +34,21 @@ i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#10b981
 .workspace{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:calc(100vh - 68px)}
 aside{border-right:1px solid var(--line);background:white;padding:28px 17px;display:flex;flex-direction:column}
 .sidehead{margin:0 8px 16px;justify-content:space-between}
+.overviewButton{margin-bottom:9px;color:var(--brand)}
+.overview{font-size:13px}
+.rankRow{display:grid;grid-template-columns:minmax(0,1fr) 22% 18% 21%;align-items:center;gap:10px;text-align:right;font-variant-numeric:tabular-nums;padding:14px 10px;width:100%;border-bottom:1px solid var(--line)}
+.rankHead{font-size:12px;color:var(--muted);padding-block:8px}
+.rankRow>:first-child{text-align:left}
+.rankRow[aria-current=true]{background:#f6f6ff}
+button.rankRow:hover{background:#efefff}
+.rankRow strong,.rankFile em{display:inline-block;border-radius:5px;font-size:11px;padding:3px 5px}
+.rankFile{display:flex;gap:4px;flex-wrap:wrap}
+.rankFile code{width:100%;font-size:14px;font-weight:600}
+.rankFile em{background:#ebedff;color:var(--brand)}
+.rankFile .red{background:#fff3db;color:#a35300}
+.rankRow small{position:absolute;width:1px;height:1px;overflow:hidden}
+.rankRow .costBar{display:block;height:7px;margin-top:5px}
+button.rankRow:first-of-type .costBar{fill:var(--brand)}
 .sidehead b,.tabs b,.file b,.sample{font-weight:600;font-size:12px;border-radius:6px;background:#edf1f7;color:#62708b;padding:2px 7px}
 .file{border-radius:8px;margin:4px 0;padding:0 11px;gap:5px;color:#475572}
 .file button:first-child{flex:1;min-width:0;justify-content:start;font-size:14px;gap:10px;height:43px}
@@ -62,6 +77,13 @@ main{width:100%;max-width:1470px;margin:0 auto;padding:28px 34px 40px;min-width:
 .sample{color:var(--brand);background:#e9eaff;font-weight:550;flex:none;padding:3px 8px}
 .metadata{font-size:13px;color:var(--muted);margin:9px 0 22px;gap:7px;overflow-wrap:anywhere}
 .metadata svg{width:15px;height:15px}
+.relations,.relation{display:flex;align-items:center;flex-wrap:wrap;gap:6px;overflow-wrap:anywhere}
+.relations{font-size:12px;color:#53627b;margin-bottom:14px}
+.metadata+.relations{margin-top:-10px}
+.relations button,.relation>span,.callBadge{font-size:12px;border-radius:5px;padding:4px 7px;background:#ebedff;color:var(--brand);text-align:left}
+.relations button:hover,.callBadge:hover{background:#dcdeff;text-decoration:underline}
+.relation>span{color:#53627b;background:#e9edf5}
+.relations>*{max-width:100%}
 .divider{height:13px;border-left:1px solid #cdd3df;margin:0 5px}
 .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .metrics button,.panel{background:white;border:1px solid var(--line);border-radius:13px;box-shadow:0 2px 4px #24335c04}
@@ -101,6 +123,9 @@ main{width:100%;max-width:1470px;margin:0 auto;padding:28px 34px 40px;min-width:
 i.HIGH{background:#f04462}i.MED{background:#f59e0b}i.LOW{background:#7393cb}
 .nodedata{font-size:13px;color:#56637b;gap:6px}
 .nodedata small{margin-left:auto;flex:none}
+.nodedata{min-height:19px}
+.callBadge{position:absolute;bottom:15px;left:20px;max-width:184px}
+.callBadge span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hot{background:#fffcf8;border-color:#f5ae50;box-shadow:0 0 0 3px #ffedd5}
 .hot .nodeicon,.hot strong,.hot em{background:#ffedd2;color:#b6520a}
 .zoom{position:absolute;right:15px;bottom:13px;gap:0;background:white;border:1px solid var(--line);border-radius:8px;box-shadow:0 2px 4px #19243b08;color:#51607a}
@@ -170,6 +195,7 @@ main{padding:24px}
 aside{padding:24px 12px}
 }
 @media(max-width:900px){
+.overviewButton{margin:0;align-self:start;height:32px}
 .workspace{display:block}aside{border:0;border-bottom:1px solid var(--line);padding:12px 16px;gap:8px}
 .sidehead,.privacy,.offline,.drop small{display:none}
 .files,.imports{display:flex;overflow:auto;gap:8px}
@@ -182,6 +208,12 @@ header{height:58px;padding:0 16px}
 main{padding:18px 14px}
 }
 @media(max-width:680px){
+.rankHead{display:none}
+button.rankRow{grid-template-columns:1fr 1fr;gap:8px 12px;font-size:12px;padding:12px 4px}
+.rankRow .rankFile{grid-column:1/-1}
+.rankRow small{display:block;position:static;width:auto;height:auto;font-weight:400;margin-bottom:3px}
+.rankRow>:nth-child(2){text-align:left}
+.rankRow>:last-child{grid-column:1/-1;text-align:left}
 .copySummary{margin:4px 0 0;width:100%}
 .copySummary .outline{font-size:12px;padding-inline:9px}
 .costRows{padding:6px 12px}

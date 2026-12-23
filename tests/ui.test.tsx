@@ -104,3 +104,77 @@ it('ingests pasted YAML and exposes the exact flagged source',()=>{
   click('.finding:last-child')
   expect(el('dialog .highlight').textContent).toContain('npm install')
 })
+
+it('opens the ranked overview on demand, switches files by original index and reflects rate edits',()=>{
+  expect(document.querySelector('.overview')).toBeNull()
+  expect(el('.current span').textContent).toBe('ci.yml')
+  button('工作流总览')
+  const rows=[...document.querySelectorAll<HTMLButtonElement>('button.rankRow')]
+  expect(rows.map(r=>r.querySelector('code')?.textContent)).toEqual(['ci.yml','release.yml','pages.yml'])
+  expect(rows[0].getAttribute('aria-current')).toBe('true')
+  expect(rows[0].textContent).toMatch(/475.*410.*HIGH 1.*MED 6/)
+  expect(rows[1].textContent).toContain('调用 2')
+  expect(parseFloat(rows[1].querySelector('rect')!.getAttribute('width')!)).toBeCloseTo(75/475*100)
+  act(()=>rows[1].click())
+  expect(document.querySelector('dialog')).toBeNull()
+  expect(el('h1').textContent).toBe('Release Pipeline')
+  expect(el('.relations').textContent).toContain('verify.yml · 未加载')
+  button('EN')
+  button('Estimates')
+  document.querySelector<HTMLInputElement>('input[name=minutes]')!.value='10'
+  button('Apply')
+  button('All workflows')
+  expect(el('button.rankRow').textContent).toContain('950')
+  expect(el('.rankRow[aria-current=true]').textContent).toContain('150')
+  click('button.rankRow:last-child')
+  expect(el('h1').textContent).toBe('Deploy Pages')
+})
+
+async function importFiles(files:Record<string,string>) {
+  const picker=el('input[accept]')
+  Object.defineProperty(picker,'files',{configurable:true,value:Object.entries(files).map(([name,source])=>({
+    name,size:source.length,text:async()=>source,webkitRelativePath:'workflows/'+name
+  }))})
+  await act(async()=>{picker.dispatchEvent(new Event('change',{bubbles:true}))})
+}
+
+it('navigates the DAG badge, caller job and Inspector, then recomputes links after removal',async()=>{
+  const writeText=vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator',{clipboard:{writeText}})
+  button('EN')
+  await importFiles({
+    'entry.yml':'name: Entry\njobs: {verify: {uses: ./.github/workflows/check.yaml}}',
+    'check.yaml':'name: Shared\non: workflow_call\njobs: {test: {runs-on: ubuntu-latest}}'
+  })
+  expect(el('.relations').textContent).toContain('check.yaml · Linked')
+  await act(async()=>el('.copySummary button').click())
+  expect(writeText.mock.calls[0][0]).toContain('check.yaml · Linked')
+  click('.callBadge')
+  expect(el('h1').textContent).toBe('Shared')
+  button('Called by entry.yml / verify')
+  expect(el('h1').textContent).toBe('Entry')
+  expect(el('dialog h2').textContent).toBe('verify')
+  click('dialog .relations button')
+  expect(el('h1').textContent).toBe('Shared')
+  expect(document.querySelector('dialog')).toBeNull()
+  click('[aria-label="Remove check.yaml"]')
+  expect(document.querySelector('.callBadge')).toBeNull()
+  click('.node')
+  expect(el('dialog').textContent).toContain('check.yaml · Not loaded')
+  expect(document.querySelector('dialog .relations button')).toBeNull()
+})
+
+it('shows missing triggers, external refs, and unpriced rows without false navigation',async()=>{
+  await importFiles({
+    'entry.yml':'jobs: {a: {uses: ./.github/workflows/b.yml}, b: {uses: org/repo/.github/workflows/b.yml@main}}',
+    'b.yml':'on: push\njobs: {test: {runs-on: self-hosted}}'
+  })
+  expect(el('.relations').textContent).toMatch(/缺少 workflow_call.*外部引用/)
+  expect(document.querySelectorAll('.callBadge')).toHaveLength(1)
+  button('工作流总览')
+  expect(el('button.rankRow').textContent).toContain('—')
+  expect(el('.rankRow rect').getAttribute('width')).toBe('0%')
+  click('[aria-label=Close]')
+  click('.relations button')
+  expect(el('h1').textContent).toBe('b.yml')
+})

@@ -17,6 +17,8 @@
 打开页面默认加载 3 份示例工作流：`ci.yml`（刻意包含 `macos-latest` 3×3 矩阵放大、缺 `concurrency`、缺 `timeout-minutes`、未缓存 `npm install`、`fetch-depth: 0` 等 12 处典型问题）、`pages.yml`（干净示例）与 `release.yml`（多阶段 fan-in 发布 DAG）。
 
 - **导入方式**：拖入单个或多个 `.yml` / `.yaml`、直接拖入整个 `.github/workflows/` 目录，或粘贴 YAML 源码。
+- **工作流总览（v1.2.0）**按每次触发的已知加权分钟排序，对比等时转用 Linux 的节省量、`HIGH` / `MED` 数量和调用关系。点击一行打开工作流。被调用工作流单独估算。
+- **可复用工作流**支持从任务图或任务详情跳转到已加载的本地文件，再从调用方链接返回。PR 摘要和 HTML / JSON 报告会标明未加载的文件、缺少的 `workflow_call` 和循环调用。外部引用仅展示，不联网获取。
 - **交互依赖图**：基于 `needs:` 构建拓扑分层 DAG，高亮关键路径与并行波次，展开 `strategy.matrix` 笛卡尔积（处理 `include` / `exclude`），显示 `1×` / `2×` / `10×` 计费倍率徽章与预估耗时（支持在「估算设置」中自定义假设）。
 - **运行器成本明细**按加权分钟从高到低排列任务。每个条形表示任务占已知用量的比例，混合矩阵按平台分别计算。未知运行器和动态矩阵不计入加权分钟。
 - **复制 Markdown PR 审计摘要**可将当前工作流的并行波次、等时转用 Linux 的预计节省量和全部 `HIGH` / `MED` 发现复制到剪贴板。复制失败时可下载 `.md` 文件。
@@ -29,6 +31,8 @@
 
 Drop one or more workflow YAML files (or an entire `.github/workflows/` folder), or paste raw YAML. Everything parses and runs in browser memory with a production `connect-src 'none'` CSP.
 
+- **All workflows (v1.2.0)** ranks files by known weighted minutes per trigger. Compare equal-duration Linux savings, `HIGH` / `MED` counts and call badges, then select a row to open it. Each callee is priced separately.
+- **Reusable workflows** link job-level `uses: ./.github/workflows/check.yml` to loaded files from the DAG and Inspector. Follow a caller link back to its job. PR summaries and HTML / JSON reports flag unloaded targets, missing `workflow_call` triggers and cycles. External references are displayed without fetching them.
 - **Interactive DAG & matrix expansion**: Parses `needs:` graphs (safely flagging cycles), computes topological parallel waves and critical path, expands `strategy.matrix` (`include`/`exclude`), and displays illustrative standard runner multipliers (Linux `1×`, Windows `2×`, macOS `10×` — customizable in Estimation settings).
 - **Runner Cost Breakdown** ranks jobs by their share of known weighted minutes. Mixed matrices use each platform’s multiplier. Unknown runners and dynamic matrices are excluded from the cost estimate.
 - **Copy Markdown PR Audit Summary** copies the selected workflow’s DAG waves, potential savings at equal duration on Linux, and all `HIGH` / `MED` findings. A `.md` download is available if clipboard access fails.
@@ -48,6 +52,6 @@ npm run build
 npm run preview
 ```
 
-Tests cover workflow parsing, dependency checks, matrix expansion, runner costs, Markdown escaping and counts, all audit rules, patch validity, and bilingual UI flows.
+Tests cover workflow parsing, dependency checks, reusable calls, matrix expansion, cost rankings, report escaping, all audit rules, patch validity, and bilingual UI flows.
 
 [MIT](LICENSE) © Fcp888
