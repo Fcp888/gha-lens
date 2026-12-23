@@ -1,6 +1,7 @@
 import {expect,it} from 'vitest'
 import {demos} from '../src/demo'
-import {costBreakdown,defaults,estimate,parseWorkflow} from '../src/lib/workflow'
+import { costBreakdown, defaults, estimate } from '../src/lib/costs'
+import { parseWorkflow } from '../src/lib/workflow'
 
 it('ranks jobs by weighted usage without reordering the DAG or discounting parallel work',()=>{
   const w=parseWorkflow(demos[0].source)

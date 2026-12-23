@@ -178,3 +178,34 @@ it('shows missing triggers, external refs, and unpriced rows without false navig
   click('.relations button')
   expect(el('h1').textContent).toBe('b.yml')
 })
+
+it('shows an empty landing guide with sample cards, live paste validation, and Inspector fix jumps',()=>{
+  button('清空工作区')
+  expect(document.querySelectorAll('.sampleCard')).toHaveLength(3)
+  expect(el('.emptyState').textContent).toContain('12 处')
+  click('.sampleCard')
+  expect(el('h1').textContent).toBe('Continuous Integration')
+
+  // Inspector explains multiplier & jumps straight to Patch diff
+  click('.hot')
+  expect(el('dialog').textContent).toContain('macOS 按 10× 计费')
+  button('查看修复补丁')
+  expect(document.querySelector('dialog')).toBeNull()
+  expect(el('.diff').textContent).toContain('npm ci')
+
+  // Paste dialog gives live line-numbered error hints and loads starter template
+  button('粘贴 YAML')
+  const area=el('textarea')
+  act(()=>{
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value')!.set!.call(area,'name: Broken\n')
+    area.dispatchEvent(new Event('input',{bubbles:true}))
+  })
+  expect(el('.yamlHint.bad').textContent).toContain('第 1 行有误')
+  button('分析工作流')
+  expect(el('.hintLine').textContent).toContain('jobs:')
+  button('在粘贴框中修改')
+  button('填入最简模板')
+  expect(el('.yamlHint.ok').textContent).toContain('语法正常')
+  button('分析工作流')
+  expect(el('.node b').textContent).toBe('test')
+})

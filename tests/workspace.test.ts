@@ -1,9 +1,11 @@
 import {expect,it} from 'vitest'
 import {demos} from '../src/demo'
 import {audit} from '../src/lib/auditor'
-import {importEntry} from '../src/lib/input'
-import {markdownSummary,report} from '../src/lib/report'
-import {defaults,parseWorkflow,workspaceLinks,workspaceOverview,type Workflow} from '../src/lib/workflow'
+import { defaults } from '../src/lib/costs'
+import { importEntry } from '../src/lib/input'
+import { markdownSummary, report } from '../src/lib/report'
+import { parseWorkflow, type Workflow } from '../src/lib/workflow'
+import { workspaceLinks, workspaceOverview } from '../src/lib/workspace'
 
 function caller(file:string,...targets:string[]) {
   const jobs=Object.fromEntries(targets.map((target,i)=>['call'+i,{uses:'./.github/workflows/'+target}]))

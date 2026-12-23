@@ -1,6 +1,7 @@
 import {expect,it} from 'vitest'
 import {demos} from '../src/demo'
-import {estimate,expandMatrix,parseWorkflow} from '../src/lib/workflow'
+import { estimate } from '../src/lib/costs'
+import { expandMatrix, parseWorkflow } from '../src/lib/workflow'
 
 it('reads source locations, triggers, permissions and conditions',()=>{
   const w=parseWorkflow(demos[0].source)

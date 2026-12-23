@@ -1,10 +1,11 @@
 import {expect,it} from 'vitest'
 import {applyPatch} from 'diff'
 import {demos} from '../src/demo'
-import {audit,rules} from '../src/lib/auditor'
+import {audit,meaning,rules} from '../src/lib/auditor'
+import {defaults} from '../src/lib/costs'
 import {patch} from '../src/lib/patcher'
-import {parseWorkflow,defaults} from '../src/lib/workflow'
-import {report} from '../src/lib/report'
+import {parseWorkflow} from '../src/lib/workflow'
+import {diagnosticHint,report} from '../src/lib/report'
 
 const fixture=`on: [pull_request_target, push]
 jobs:
@@ -109,5 +110,11 @@ it('escapes HTML, exports JSON and excludes shell source',()=>{
   const json=report([example],defaults,'en','json')
   expect(JSON.parse(json).workflows[0].findings.length).toBe(findings.length)
   expect(json).not.toContain('run: hello')
+})
+it('provides plain-language rule meanings and friendly diagnostic hints',()=>{
+  expect(Object.keys(rules).every(r=>meaning(r as keyof typeof rules,'zh') && meaning(r as keyof typeof rules,'en'))).toBe(true)
+  expect(diagnosticHint(parseWorkflow('name: CI').diagnostics[0],true)).toContain('jobs:')
+  expect(diagnosticHint(parseWorkflow('jobs:\n\ta: {}').diagnostics[0],true)).toContain('Tab')
+  expect(diagnosticHint(parseWorkflow('jobs: {a: {needs: b}, b: {needs: a}}').diagnostics[0],false)).toContain('DAG')
 })
 

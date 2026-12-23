@@ -1,3 +1,48 @@
+export const demoMeta: Record<string, { tagZh: string; tagEn: string; zh: string; en: string }> = {
+  'ci.yml': {
+    tagZh: '问题对照 · 12 处',
+    tagEn: 'Issues demo · 12',
+    zh: '刻意包含 macOS 3×3 矩阵放大（10× 倍率）、缺超时、缺并发取消、未缓存 npm install 等典型隐患。',
+    en: 'Intentionally includes a 3×3 macOS matrix (10× billing), missing timeouts, no cancel-in-progress, and uncached npm install.'
+  },
+  'pages.yml': {
+    tagZh: '最佳实践 · 0 处',
+    tagEn: 'Clean demo · 0',
+    zh: '最小权限、并发取消、npm 缓存与路径过滤齐备的干净部署工作流，可作为模板参考。',
+    en: 'Clean deployment workflow with least-privilege permissions, concurrency cancellation, npm cache, and path filters.'
+  },
+  'release.yml': {
+    tagZh: '多阶段发布',
+    tagEn: 'Multi-stage release',
+    zh: '演示 include/exclude 混合系统矩阵、多阶段 fan-in 依赖以及 workflow_call 可复用工作流调用。',
+    en: 'Shows mixed-OS matrix include/exclude rules, multi-stage fan-in DAG, and reusable workflow_call references.'
+  }
+}
+
+export const starterWorkflow = `name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: \${{ github.workflow }}-\${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+`
+
 export const demos = [
   {file:'ci.yml',source:`name: Continuous Integration
 on: [push, pull_request]

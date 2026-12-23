@@ -1,7 +1,8 @@
 import {expect,it} from 'vitest'
 import {demos} from '../src/demo'
-import {markdownSummary} from '../src/lib/report'
-import {defaults,parseWorkflow} from '../src/lib/workflow'
+import { defaults } from '../src/lib/costs'
+import { markdownSummary } from '../src/lib/report'
+import { parseWorkflow } from '../src/lib/workflow'
 
 it('summarizes DAG waves, weighted savings, and every HIGH/MED finding once',()=>{
   const md=markdownSummary(parseWorkflow(demos[0].source,'ci.yml'),defaults,'en')

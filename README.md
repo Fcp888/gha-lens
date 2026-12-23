@@ -16,10 +16,11 @@
 
 打开页面默认加载 3 份示例工作流：`ci.yml`（刻意包含 `macos-latest` 3×3 矩阵放大、缺 `concurrency`、缺 `timeout-minutes`、未缓存 `npm install`、`fetch-depth: 0` 等 12 处典型问题）、`pages.yml`（干净示例）与 `release.yml`（多阶段 fan-in 发布 DAG）。
 
-- **导入方式**：拖入单个或多个 `.yml` / `.yaml`、直接拖入整个 `.github/workflows/` 目录，或粘贴 YAML 源码。
+- **导入方式**：拖入单个或多个 `.yml` / `.yaml`、直接拖入整个 `.github/workflows/` 目录，或粘贴 YAML 源码（实时检查语法并提示行号，支持一键填入最简模板与 `Ctrl/Cmd + Enter` 分析）。
+- **新手引导与空状态**：清空工作区后展示一句话说明、拖拽/粘贴入口与 3 份示例卡片（分别标注问题对照、最佳实践与多阶段发布场景）；默认加载 `ci.yml` 时也会展示通俗的图例、成本倍率结论与关键路径说明。
 - **工作流总览（v1.2.0）**按每次触发的已知加权分钟排序，对比等时转用 Linux 的节省量、`HIGH` / `MED` 数量和调用关系。点击一行打开工作流。被调用工作流单独估算。
 - **可复用工作流**支持从任务图或任务详情跳转到已加载的本地文件，再从调用方链接返回。PR 摘要和 HTML / JSON 报告会标明未加载的文件、缺少的 `workflow_call` 和循环调用。外部引用仅展示，不联网获取。
-- **交互依赖图**：基于 `needs:` 构建拓扑分层 DAG，高亮关键路径与并行波次，展开 `strategy.matrix` 笛卡尔积（处理 `include` / `exclude`），显示 `1×` / `2×` / `10×` 计费倍率徽章与预估耗时（支持在「估算设置」中自定义假设）。
+- **交互依赖图**：基于 `needs:` 构建拓扑分层 DAG，高亮关键路径与并行波次，展开 `strategy.matrix` 笛卡尔积（处理 `include` / `exclude`），显示 `1×` / `2×` / `10×` 计费倍率徽章与预估耗时（支持在「估算设置」中自定义假设），点击节点在详情中直接解释为什么处于关键路径或高倍率计费并可一键跳到修复补丁。
 - **运行器成本明细**按加权分钟从高到低排列任务。每个条形表示任务占已知用量的比例，混合矩阵按平台分别计算。未知运行器和动态矩阵不计入加权分钟。
 - **复制 Markdown PR 审计摘要**可将当前工作流的并行波次、等时转用 Linux 的预计节省量和全部 `HIGH` / `MED` 发现复制到剪贴板。复制失败时可下载 `.md` 文件。
 - **依赖与步骤校验**会标出 `needs` 中不存在的任务 ID，并尝试给出编辑距离最近的候选项。同一任务中的重复步骤名标为 `LOW`。
@@ -52,6 +53,28 @@ npm run build
 npm run preview
 ```
 
-Tests cover workflow parsing, dependency checks, reusable calls, matrix expansion, cost rankings, report escaping, all audit rules, patch validity, and bilingual UI flows.
+Tests cover workflow parsing, dependency checks, reusable calls, matrix expansion, cost rankings, report escaping, all audit rules, patch validity, friendly error hints, and bilingual UI flows.
+
+## Architecture / 目录结构
+
+```text
+src/
+  App.tsx          Main layout, empty landing guide, paste/rates/export modals
+  Graph.tsx        Interactive SVG DAG, legend, matrix expansion, call badges
+  CostChart.tsx    Runner cost breakdown chart & workspace overview leaderboard
+  Panels.tsx       Findings list, patch diff, source viewer, job inspector
+  demo.ts          Built-in sample workflows, descriptions & starter template
+  style.css        Responsive layout (zero overflow down to 390×844)
+  lib/
+    workflow.ts    YAML parser, matrix expansion, needs validation & DAG layout
+    costs.ts       Runner multiplier defaults, costBreakdown & estimate
+    workspace.ts   Reusable workflow linking, cycle detection & overview ranking
+    auditor.ts     13 audit rules with title, plain-language meaning & fix tips
+    patcher.ts     Verified deterministic YAML patch & unified diff generator
+    report.ts      Diagnostic hints, Markdown PR summary & HTML/JSON reports
+    input.ts       Safe path checks & drag-and-drop file/folder ingestion
+scripts/
+  check-build.mjs  Production dist smoke test (CSP, relative assets, DOM)
+```
 
 [MIT](LICENSE) © Fcp888
