@@ -85,6 +85,7 @@ export function Graph({w,rates,issues,zh,open,calls,jump}:Props) {
             const call=calls.find(c=>c.job===j.id)
             const target=call?.targetIndex
             return <foreignObject key={key} x={pos.x-5} y={pos.y-5} width={width+10} height={height+10}>
+              <div className="nodeWrap">
               <button onClick={()=>open(j)} className={`node ${hot?'hot':''} ${chosen?'chosen':''}`} title={single?key+' '+JSON.stringify(runs[0].values):j.id}>
                 <span className="nodehead"><span className="nodeicon"><Icon/></span>
                   <b>{single?j.id+' '+Object.values(runs[0].values).map(v=>typeof v==='object'?JSON.stringify(v):String(v)).join(' / '):j.id}</b>
@@ -101,6 +102,7 @@ export function Graph({w,rates,issues,zh,open,calls,jump}:Props) {
                 title={call.uses+' · '+callStatus(call,zh)}>
                 <span>{call.cycle || call.status!=='resolved'?'⚠ ':''}→ {call.target}</span>
               </button>}
+              </div>
             </foreignObject>
           })}
         </g>

@@ -88,8 +88,8 @@ export function App() {
       <div className="headerRight">
         <span className="offline"><i/>{t('本地离线分析','Local analysis')}</span>
         <div className="lang"><button className={zh?'on':''} onClick={()=>language('zh')}>中文</button><button className={!zh?'on':''} onClick={()=>language('en')}>EN</button></div>
-        <button className="outline" onClick={()=>show('rates')}><SlidersHorizontal/>{t('估算设置','Estimates')}</button>
-        <button className="primary" onClick={()=>show('export')}><Download/>{t('导出报告','Export')}</button>
+        <button className="outline" title={t('估算设置','Estimates')} onClick={()=>show('rates')}><SlidersHorizontal/>{t('估算设置','Estimates')}</button>
+        <button className="primary" title={t('导出报告','Export')} onClick={()=>show('export')}><Download/>{t('导出报告','Export')}</button>
       </div>
     </header>
     <div className="workspace">
@@ -147,7 +147,7 @@ export function App() {
       <Overview rows={workspaceOverview(data,rates,links)} selected={index} jump={jump} zh={zh} fmt={fmt}/>
     </Modal>}
     {dialog==='job' && <Modal {...modalProps} wide title={inspect.job?.id||w.file}>
-      <Inspector {...inspect} w={w} lang={lang} issues={issues} call={calls.find(c=>c.job===inspect.job?.id)} jump={jump}/>
+      <Inspector key={`${index}-${inspect.job?.id ?? w.file}-${inspect.focus?.line ?? ''}`} {...inspect} w={w} lang={lang} issues={issues} call={calls.find(c=>c.job===inspect.job?.id)} jump={jump}/>
     </Modal>}
     {dialog==='paste' && <Modal {...modalProps} wide title={t('粘贴 YAML','Paste YAML')}>
       <textarea autoFocus value={draft} spellCheck={false} placeholder="name: CI" onChange={e=>write(e.target.value)}/>

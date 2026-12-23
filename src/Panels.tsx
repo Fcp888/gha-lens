@@ -10,7 +10,9 @@ export function download(file:string,content:string,type='text/plain') {
   const a=document.createElement('a')
   a.href=url
   a.download=file
+  document.body.appendChild(a)
   a.click()
+  a.remove()
   setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 
