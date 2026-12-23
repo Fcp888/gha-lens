@@ -1,11 +1,12 @@
 import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {Activity, ArrowDownRight, Boxes, CheckCircle2, CircleAlert, ClipboardPaste, CloudOff, Download, FileCode2, FileJson, FileText, FolderOpen, GitBranch, Layers3, Play, ShieldCheck, SlidersHorizontal, Timer, UploadCloud, X} from 'lucide-react'
 import {Graph} from './Graph'
-import {Inspector, Panels, Source, download} from './Panels'
+import {CostChart} from './CostChart'
+import {CopySummary, Inspector, Panels, Source, download} from './Panels'
 import {audit,type Finding,type Lang} from './lib/auditor'
-import {parseWorkflow,defaults,estimate,type Job} from './lib/workflow'
+import {parseWorkflow,defaults,costBreakdown,type Job} from './lib/workflow'
 import {dropped,yamlFile,type Input} from './lib/input'
-import {report} from './lib/report'
+import {diagnosticText,report} from './lib/report'
 import {demos} from './demo'
 
 function Modal({title,close,children,wide=false}:{title:string;close:()=>void;children:ReactNode;wide?:boolean}) {
@@ -36,10 +37,11 @@ export function App() {
     return {w,issues:audit(w)}
   }),[inputs])
   const {w,issues}=data[index]
-  const stats=estimate(w,rates)
+  const costs=useMemo(()=>costBreakdown(w,rates),[w,rates])
+  const stats=costs.totals
   const close=()=>show(undefined)
   const open=(job?:Job,focus?:Finding)=>{setInspect({job,focus});show('job')}
-  const fmt=(v:number)=>v.toLocaleString(zh?'zh-CN':'en',{maximumFractionDigits:2})
+  const fmt=(v:number)=>v.toLocaleString(zh?'zh-CN':'en',{maximumFractionDigits:4})
   const min=t('分钟','min')
   const demo=inputs===demos
   useEffect(()=>{document.documentElement.lang=zh?'zh-CN':'en'},[zh])
@@ -108,9 +110,11 @@ export function App() {
     </aside>
     <main key={index+'-'+w.file+'-'+inputs.length}>
       {error && <button role="alert" className="notice" onClick={()=>fail('')}>{error}<X/></button>}
-      <div className="heading"><h1>{w.name}</h1>{demo && <span className="sample">{t('示例','Demo')}</span>}</div>
+      <div className="heading"><h1>{w.name}</h1>{demo && <span className="sample">{t('示例','Demo')}</span>}
+        {!invalid && <CopySummary key={lang+JSON.stringify(rates)} w={w} rates={rates} lang={lang}/>}
+      </div>
       <div className="metadata"><FileCode2/>.github/workflows/{w.file}<span className="divider"/><GitBranch/>{w.triggers.join('  ·  ')||'—'}</div>
-      {w.diagnostics.map((d,i)=><p key={i} className="notice">L{d.line} · {d.code} · {d.message}</p>)}
+      {w.diagnostics.map((d,i)=><p key={i} className="notice">L{d.line} · {d.code} · {diagnosticText(d,zh)}</p>)}
       {w.complex && <p className="notice">{t('包含锚点、别名或合并键。引用位置和继承字段可能不完整，补丁已停用。','Anchors, aliases or merge keys found. Source locations and inherited fields may be incomplete. Patching disabled.')}</p>}
       {partial && <p className="notice">{t('部分估算。未知运行器不计成本，动态矩阵不计次数。','Partial estimates. Unknown runners excluded from cost, dynamic matrices from counts.')}</p>}
       {!invalid && <>
@@ -121,6 +125,7 @@ export function App() {
           <button onClick={()=>show('estimate')}><span><ArrowDownRight/>{t('转用 Linux 可省','Linux scenario')}</span><strong>{fmt(stats.delta)} <em>{min}</em></strong><small>{t('假设耗时相同','same duration')}</small></button>
         </div>
         <Graph w={w} zh={zh} rates={rates} issues={issues} open={open}/>
+        <CostChart costs={costs} zh={zh} fmt={fmt}/>
         <Panels w={w} issues={issues} lang={lang} open={f=>open(w.jobs.find(j=>j.id===f.job),f)}/>
         <footer><CloudOff/>{assumptions} {note}</footer>
       </>}
@@ -158,7 +163,7 @@ export function App() {
       <ol>{w.waves.map((wave,i)=><li key={i}>{wave.join(' · ')}</li>)}</ol>
       <p>{t('关键路径','Critical path')} · {w.path.join(' → ')||'—'}</p>
       <h3>{t('加权分钟','Weighted minutes')} · {fmt(stats.weighted)}</h3>
-      {w.jobs.map(j=><p key={j.id}>{j.id} · {j.dynamic?'?':j.runs.length} × {rates.minutes} min → {fmt(j.runs.reduce((n,r)=>n+(r.platform?rates[r.platform]*rates.minutes:0),0))}{j.runs.some(r=>!r.platform)||j.dynamic?' + ?':''}</p>)}
+      {costs.jobs.map(j=><p key={j.id}>{j.id} · {j.dynamic?'?':j.count} × {rates.minutes} min → {j.runners.length?fmt(j.weighted)+(j.unknown?' + ?':''):'?'}</p>)}
       <p>{t('若较高权重任务均能等时转到 Linux，最多可减少','If all higher-weight jobs can run on Linux in the same time, potential reduction')} {fmt(stats.delta)} {min}.</p>
       <p>{note}</p>
     </Modal>}

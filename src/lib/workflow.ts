@@ -12,7 +12,8 @@ export type Job = {
   id: string; line: number; end: number; raw: Obj; needs: string[]; steps: Step[]
   runs: Run[]; dynamic: boolean; matrix: boolean; wave: number; slots: number
 }
-export type Diagnostic = { code: string; line: number; message: string }
+type MissingNeed = { job:string; id:string; suggestion?:string }
+export type Diagnostic = { code: string; line: number; message: string; missing?:MissingNeed }
 export type Workflow = {
   file: string; source: string; name: string; root: Obj; triggers: string[]
   jobs: Job[]; diagnostics: Diagnostic[]; path: string[]; waves: string[][]
@@ -76,15 +77,61 @@ function runner(raw: unknown, values: Obj): Run {
   return { values,label,platform }
 }
 
+// One row of the Levenshtein matrix, reused for each character of the candidate.
+function editDistance(id:string, candidate:string) {
+  const row=Array.from({length:id.length+1},(_,i)=>i)
+  for (let i=1;i<=candidate.length;i++) {
+    let diagonal=row[0]
+    row[0]=i
+    for (let k=1;k<=id.length;k++) {
+      const above=row[k]
+      row[k]=Math.min(above+1,row[k-1]+1,diagonal+Number(id[k-1]!==candidate[i-1]))
+      diagonal=above
+    }
+  }
+  return row[id.length]
+}
+
+export function needsMessage({job,id,suggestion}:MissingNeed,zh:boolean) {
+  if (!id) return zh ? `${job} 的 needs 需要非空任务 ID。` : `${job} needs a non-empty job ID.`
+  return zh ? `${job} 引用了不存在的任务「${id}」。`+(suggestion?`是否指「${suggestion}」？`:'')
+    : `${job} references unknown job "${id}".`+(suggestion?` Did you mean "${suggestion}"?`:'')
+}
+
+function validateNeeds(w:Workflow,byId:Map<string,Job>) {
+  // Keep diagnostics even if adversarial input exhausts the suggestion budget.
+  let budget=4_000_000
+  function closest(id:string,job:string) {
+    if (!id) return
+    let best=Infinity, suggestion:string|undefined
+    for (const candidate of byId.keys()) {
+      if (candidate===job || Math.abs(id.length-candidate.length)>=best) continue
+      budget-=id.length*candidate.length
+      if (budget<0) return
+      const distance=editDistance(id,candidate)
+      if (distance<best) { best=distance; suggestion=candidate }
+      if (best===1) break
+    }
+    return suggestion
+  }
+  for (const j of w.jobs) {
+    const refs=list(j.raw.needs).map(str)
+    for (const id of j.needs) {
+      if (byId.has(id)) continue
+      const missing={job:j.id,id,suggestion:closest(id,j.id)}
+      const line=Array.isArray(j.raw.needs) ? w.line('jobs',j.id,'needs',refs.indexOf(id)) : w.line('jobs',j.id,'needs')
+      w.diagnostics.push({code:'needs',line,missing,message:needsMessage(missing,false)})
+    }
+  }
+}
+
 function layout(w: Workflow) {
   const byId = new Map(w.jobs.map(j=>[j.id,j]))
   const remaining = new Set(w.jobs)
   const distance = new Map<string,number>()
   const paths = new Map<string,string[]>()
   let longest = 0
-  for (const j of w.jobs) for (const dep of j.needs) {
-    if (!byId.has(dep)) w.diagnostics.push({code:'needs',line:w.line('jobs',j.id,'needs'),message:dep})
-  }
+  validateNeeds(w,byId)
   while (remaining.size) {
     const ready = [...remaining].filter(j=>j.needs.every(d=>!remaining.has(byId.get(d)!)))
     if (!ready.length) {
@@ -198,15 +245,33 @@ export function parseWorkflow(source:string, file='workflow.yml'): Workflow {
 
 export const defaults = { minutes:5, linux:1, windows:2, mac:10 }
 export type Rates = typeof defaults
-export function estimate(w:Workflow, rates:Rates=defaults) {
-  const runs = w.jobs.flatMap(j=>j.runs)
-  let weighted = 0, delta = 0, unknown = 0
-  for (const run of runs) {
-    if (!run.platform) { unknown++; continue }
-    weighted += rates[run.platform]*rates.minutes
-    delta += Math.max(0,rates[run.platform]-rates.linux)*rates.minutes
-  }
-  const dynamic = w.jobs.some(j=>j.dynamic)
+export function costBreakdown(w:Workflow, rates:Rates=defaults) {
+  const jobs=w.jobs.map(({id,runs,dynamic})=>{
+    const counts={linux:0,windows:0,mac:0}
+    let unknown=0, weighted=0, delta=0
+    for (const run of runs) {
+      if (run.platform) counts[run.platform]++
+      else unknown++
+    }
+    const runners=(['linux','windows','mac'] as const).filter(p=>counts[p]).map(platform=>{
+      const count=counts[platform], multiplier=rates[platform]
+      const minutes=count*rates.minutes
+      weighted+=minutes*multiplier
+      delta+=minutes*Math.max(0,multiplier-rates.linux)
+      return {platform,count,multiplier,weighted:minutes*multiplier}
+    })
+    return {id,count:runs.length,dynamic,unknown,weighted,delta,runners}
+  }).sort((a,b)=>b.weighted-a.weighted)
   const duration = w.jobs.filter(j=>w.path.includes(j.id)).reduce((s,j)=>s+j.slots*rates.minutes,0)
-  return { count:runs.length, dynamic, weighted, delta, unknown, duration }
+  const totals={count:0,dynamic:false,weighted:0,delta:0,unknown:0,duration}
+  for (const j of jobs) {
+    totals.count+=j.count
+    totals.dynamic ||= j.dynamic
+    totals.weighted+=j.weighted
+    totals.delta+=j.delta
+    totals.unknown+=j.unknown
+  }
+  return {jobs,totals}
 }
+
+export const estimate = (w:Workflow,rates:Rates=defaults) => costBreakdown(w,rates).totals

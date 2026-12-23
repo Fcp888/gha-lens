@@ -39,7 +39,40 @@ it('reports the actual cycle without mislabeling descendants',()=>{
   expect(w.path).toEqual([])
 })
 it('reports missing dependencies',()=>{
-  expect(parseWorkflow('jobs: {a: {needs: missing}}').diagnostics[0].code).toBe('needs')
+  const d=parseWorkflow('jobs: {a: {needs: missing}}').diagnostics[0]
+  expect(d.code).toBe('needs')
+  expect(d.message).toContain('missing')
+  expect(d.message).not.toContain('Did you mean')
+})
+it.each(['buld','builde','builx','biuld'])('suggests the nearest other job for needs: %s',typo=>{
+  const w=parseWorkflow(`jobs:
+  deploy:
+    needs: ${typo}
+  publish: {}
+  build: {}`)
+  expect(w.diagnostics).toMatchObject([{code:'needs',line:3,missing:{job:'deploy',id:typo,suggestion:'build'}}])
+  expect(w.diagnostics[0].message).toContain('Did you mean "build"?')
+  expect(w.jobs[0].needs).toEqual([typo])
+  expect(w.path).toEqual([])
+})
+it('pins distinct missing list items and resolves ties in declaration order without suggesting self',()=>{
+  const w=parseWorkflow(`jobs:
+  deploy:
+    needs:
+      - cat
+      - bat
+      - bat
+      - deployx
+  cat: {}
+  hat: {}
+  deploy-ci: {}`)
+  expect(w.diagnostics.map(d=>[d.line,d.missing?.suggestion])).toEqual([[5,'cat'],[7,'deploy-ci']])
+})
+it('still diagnoses long invalid IDs without an unbounded distance calculation',()=>{
+  const id='a'.repeat(3000)
+  const w=parseWorkflow(`jobs: {x: {needs: ${id}x}, ${id}: {}}`)
+  expect(w.diagnostics[0]).toMatchObject({code:'needs',line:1})
+  expect(w.diagnostics[0].missing?.suggestion).toBeUndefined()
 })
 it.each(['', 'jobs: [broken','jobs: {}','jobs: {a: {}, a: {}}','jobs: {a: {steps: 123}}','a: !tag value'])('rejects bad input %s',s=>{
   expect(parseWorkflow(s).diagnostics[0].code).toBe('yaml')

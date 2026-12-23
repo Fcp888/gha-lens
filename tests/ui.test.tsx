@@ -50,8 +50,47 @@ it('updates estimates and opens the report picker',()=>{
   input.value='10'
   button('应用')
   expect(el('.metrics').textContent).toContain('950')
+  expect(el('.costRow b').textContent).toBe('900 分钟')
   button('导出报告')
   expect(el('dialog').textContent).toContain('JSON')
+})
+it('shows cost shares, platform multipliers and unpriced jobs in the selected workflow',()=>{
+  expect(el('.costRow code').textContent).toBe('test')
+  expect(el('.costRow small').textContent).toContain('macOS 10×')
+  expect(el('.costRow span').textContent).toBe('94.7%')
+  expect(parseFloat(el('.costBar rect').getAttribute('width')!)).toBeCloseTo(450/475*100)
+  click('.file:nth-child(3) button')
+  expect(el('.costRow small').textContent).toMatch(/Linux 1×.*Windows 2×.*macOS 10×/)
+  expect(el('.costRow:last-child b').textContent).toBe('—')
+})
+it('copies only the selected workflow with current settings, independently of severity filters',async()=>{
+  const writeText=vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator',{clipboard:{writeText}})
+  button('EN')
+  button('Estimates')
+  document.querySelector<HTMLInputElement>('input[name=mac]')!.value='5'
+  button('Apply')
+  act(()=>{
+    const filter=document.querySelector('select')!
+    filter.value='LOW'
+    filter.dispatchEvent(new Event('change',{bubbles:true}))
+  })
+  await act(async()=>el('.copySummary button').click())
+  const summary=writeText.mock.calls[0][0]
+  expect(summary).toContain('**HIGH 1** · **MED 6**')
+  expect(summary).toContain('**250** | **185**')
+  expect(summary).not.toContain('pages.yml')
+  expect(el('.copySummary [role=status]').textContent).toBe('PR summary copied')
+  click('.file:nth-child(2) button')
+  expect(el('.copySummary button').textContent).toBe('Copy Markdown PR Audit Summary')
+  await act(async()=>el('.copySummary button').click())
+  expect(writeText.mock.calls[1][0]).toContain('pages.yml · **HIGH 0** · **MED 0**')
+})
+it('offers a Markdown download when clipboard access is denied',async()=>{
+  vi.stubGlobal('navigator',{clipboard:{writeText:vi.fn().mockRejectedValue(new Error('Denied'))}})
+  await act(async()=>el('.copySummary button').click())
+  expect(el('.copySummary small').textContent).toBe('无法访问剪贴板')
+  expect(el('.copySummary button:last-child').textContent).toBe('.md')
 })
 it('ingests pasted YAML and exposes the exact flagged source',()=>{
   button('粘贴 YAML')

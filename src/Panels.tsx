@@ -1,8 +1,9 @@
-import {useMemo, useState} from 'react'
+import {useEffect, useMemo, useState} from 'react'
 import {CheckCircle2, ChevronRight, Copy, Download, FileDiff, FileCode2, ScanSearch} from 'lucide-react'
 import {detail,title,type Finding,type Lang,type Rule} from './lib/auditor'
 import {patch} from './lib/patcher'
-import {str,type Workflow,type Job} from './lib/workflow'
+import {str,type Workflow,type Job,type Rates} from './lib/workflow'
+import {markdownSummary} from './lib/report'
 
 export function download(file:string,content:string,type='text/plain') {
   const url=URL.createObjectURL(new Blob([content],{type:type+';charset=utf-8'}))
@@ -11,6 +12,33 @@ export function download(file:string,content:string,type='text/plain') {
   a.download=file
   a.click()
   setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
+
+export function CopySummary({w,rates,lang}:{w:Workflow;rates:Rates;lang:Lang}) {
+  const zh=lang==='zh'
+  const [status,setStatus]=useState<'ready'|'copied'|'fallback'>('ready')
+  useEffect(()=>{
+    if (status!=='copied') return
+    const timer=setTimeout(()=>setStatus('ready'),2500)
+    return ()=>clearTimeout(timer)
+  },[status])
+  return <div className="copySummary">
+    <button className="outline" onClick={async()=>{
+      const summary=markdownSummary(w,rates,lang)
+      try {
+        await navigator.clipboard.writeText(summary)
+        setStatus('copied')
+      } catch { setStatus('fallback') }
+    }}>
+      {status==='copied'?<CheckCircle2/>:<Copy/>}
+      <span role="status">{status==='copied' ? (zh?'已复制 PR 摘要':'PR summary copied') :
+        (zh?'复制 Markdown PR 审计摘要':'Copy Markdown PR Audit Summary')}</span>
+    </button>
+    {status==='fallback' && <>
+      <small role="status">{zh?'无法访问剪贴板':'Clipboard unavailable'}</small>
+      <button className="outline" onClick={()=>download(w.file+'.md',markdownSummary(w,rates,lang),'text/markdown')}><Download/>.md</button>
+    </>}
+  </div>
 }
 
 export function Source({w,from=1,to,line}:{w:Workflow;from?:number;to?:number;line?:number}) {

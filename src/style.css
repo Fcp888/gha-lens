@@ -56,6 +56,9 @@ aside{border-right:1px solid var(--line);background:white;padding:28px 17px;disp
 .privacy svg{vertical-align:middle;color:#059669;margin-right:7px}
 .privacy p{font-size:12px;color:var(--muted);margin-top:7px;line-height:1.7}
 main{width:100%;max-width:1470px;margin:0 auto;padding:28px 34px 40px;min-width:0}
+.heading,.copySummary{flex-wrap:wrap}
+.copySummary{margin-left:auto;display:flex;align-items:center;gap:8px}
+.copySummary .outline{color:var(--brand)}
 .sample{color:var(--brand);background:#e9eaff;font-weight:550;flex:none;padding:3px 8px}
 .metadata{font-size:13px;color:var(--muted);margin:9px 0 22px;gap:7px;overflow-wrap:anywhere}
 .metadata svg{width:15px;height:15px}
@@ -105,6 +108,16 @@ i.HIGH{background:#f04462}i.MED{background:#f59e0b}i.LOW{background:#7393cb}
 .zoom button:last-child{border-left:1px solid var(--line)}
 .zoom small{width:41px;text-align:center}
 .zoom svg{width:15px;height:15px}
+.costs .bar{justify-content:space-between;flex-wrap:wrap;padding-block:10px}
+.costRows{padding:9px 20px;max-height:350px;overflow:auto}
+.costRow{display:grid;align-items:center;gap:12px;grid-template-columns:minmax(0,15%) 20% 1fr minmax(72px,auto) 56px;min-height:38px;padding-block:6px;font-size:13px;font-variant-numeric:tabular-nums}
+.costRow code{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.costRow small{line-height:1.5}
+.costBar{width:100%;height:10px;min-width:0;border-radius:5px;background:#eef1f8;fill:#928bee}
+.costRow:first-child .costBar{fill:var(--brand)}
+.costRow b,.costRow span{text-align:right}
+.costRow span{color:var(--muted)}
+.costRow:first-child span{font-weight:650;color:var(--brand)}
 .tabs{gap:26px}
 .tabs button{height:55px;margin-bottom:-1px;color:#5c6982;border-bottom:2px solid transparent;font-size:14px;font-weight:550}
 .tabs .selected{color:var(--brand);border-color:var(--brand)}
@@ -169,6 +182,12 @@ header{height:58px;padding:0 16px}
 main{padding:18px 14px}
 }
 @media(max-width:680px){
+.copySummary{margin:4px 0 0;width:100%}
+.copySummary .outline{font-size:12px;padding-inline:9px}
+.costRows{padding:6px 12px}
+.costRow{grid-template-columns:minmax(0,1fr) auto 50px;gap:6px;padding-block:9px}
+.costRow small{grid-column:1/-1;grid-row:2}
+.costBar{grid-column:1/-1;grid-row:3;height:8px}
 .headerRight{gap:6px}
 .brand{font-size:18px;gap:6px}
 .brand img{width:28px}

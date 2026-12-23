@@ -13,6 +13,7 @@ export const rules = {
   pin:['LOW','第三方 Action 引用可变','Mutable third-party action','核对来源并固定到完整提交 SHA。','Verify the source and pin to a full commit SHA.'],
   paths:['LOW','推送未设置路径过滤','Unfiltered push trigger','若文档变更无需 CI，可添加 paths-ignore。先检查必需状态检查。','Consider paths-ignore for docs-only pushes. Check required status checks before filtering.'],
   duplicate:['LOW','重复的矩阵组合或步骤','Repeated matrix row or step','确认是否需要重复执行，移除多余项。','Check whether repetition is intentional before removing duplicate work.'],
+  duplicateName:['LOW','同一任务中步骤名称重复','Duplicate step name','为同一任务中的步骤设置不同名称，方便定位日志。','Give steps distinct names within this job so reviewers can identify them in the logs.'],
   target:['HIGH','特权事件检出外部代码风险','Privileged checkout risk','避免在 pull_request_target 中检出不受信任的 PR 内容。改用低权限 pull_request 并隔离发布。','Avoid untrusted PR code on pull_request_target. Use least-privilege pull_request and isolate publishing.']
 } as const
 export type Rule = keyof typeof rules
@@ -63,9 +64,13 @@ export function audit(w: Workflow) {
     }
     if (j.raw.uses) checkPin(str(j.raw.uses),line('uses'))
     const cached = j.steps.some(s=>/^actions\/cache(?:\/restore)?@/i.test(s.uses))
+    const names = new Set<string>()
     j.steps.forEach((s,i)=>{
       const cfg = map(s.raw.with)
       const at = (...keys:string[])=>line('steps',i,...keys)
+      const name = str(s.raw.name).trim()
+      if (name && names.has(name)) add('duplicateName',at('name'),j,i)
+      if (name) names.add(name)
       if (s.uses) checkPin(s.uses,at('uses'),i)
       if (/^actions\/checkout@/i.test(s.uses)) {
         if (cfg['fetch-depth']===0 || cfg['fetch-depth']==='0') add('depth',at('with','fetch-depth'),j,i)

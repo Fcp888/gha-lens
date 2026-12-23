@@ -18,7 +18,10 @@
 
 - **导入方式**：拖入单个或多个 `.yml` / `.yaml`、直接拖入整个 `.github/workflows/` 目录，或粘贴 YAML 源码。
 - **交互依赖图**：基于 `needs:` 构建拓扑分层 DAG，高亮关键路径与并行波次，展开 `strategy.matrix` 笛卡尔积（处理 `include` / `exclude`），显示 `1×` / `2×` / `10×` 计费倍率徽章与预估耗时（支持在「估算设置」中自定义假设）。
-- **审计规则（12 类）**：`HIGH` / `MED` / `LOW` 分级定位精确行号——高成本运行器矩阵、未设 `cancel-in-progress` 并发组、缺 `timeout-minutes`、`npm install` 未改 `npm ci`、依赖未缓存、`fetch-depth: 0` 全历史检出、过宽或缺失 `permissions`、第三方 Action 未固定 SHA / 浮动分支、`pull_request_target` 检出风险等。
+- **运行器成本明细**按加权分钟从高到低排列任务。每个条形表示任务占已知用量的比例，混合矩阵按平台分别计算。未知运行器和动态矩阵不计入加权分钟。
+- **复制 Markdown PR 审计摘要**可将当前工作流的并行波次、等时转用 Linux 的预计节省量和全部 `HIGH` / `MED` 发现复制到剪贴板。复制失败时可下载 `.md` 文件。
+- **依赖与步骤校验**会标出 `needs` 中不存在的任务 ID，并尝试给出编辑距离最近的候选项。同一任务中的重复步骤名标为 `LOW`。
+- **审计规则（13 类）**按 `HIGH` / `MED` / `LOW` 分级定位行号，覆盖高成本运行器矩阵、未设 `cancel-in-progress` 并发组、缺 `timeout-minutes`、`npm install` 未改 `npm ci`、依赖未缓存、`fetch-depth: 0` 全历史检出、过宽或缺失 `permissions`、第三方 Action 未固定 SHA / 浮动分支、`pull_request_target` 检出风险等。
 - **安全修复补丁**：在「修复补丁」页查看统一 diff，重新解析校验生成后的 YAML 合法性，支持复制或导出 `.patch` / `.yml` / JSON / 独立离线 HTML 审计报告。
 - **隐私与限制**：生产构建注入严格 CSP（`connect-src 'none'`），只加载同源静态资源；计费倍率为公开标准运行器的示意值（Linux `1×`、Windows `2×`、macOS `10×`），实际账单以 GitHub 官方最新定价为准；自动补丁不保证原样保留复杂 YAML 锚点或注释，应用前请复核 diff。
 
@@ -27,7 +30,10 @@
 Drop one or more workflow YAML files (or an entire `.github/workflows/` folder), or paste raw YAML. Everything parses and runs in browser memory with a production `connect-src 'none'` CSP.
 
 - **Interactive DAG & matrix expansion**: Parses `needs:` graphs (safely flagging cycles), computes topological parallel waves and critical path, expands `strategy.matrix` (`include`/`exclude`), and displays illustrative standard runner multipliers (Linux `1×`, Windows `2×`, macOS `10×` — customizable in Estimation settings).
-- **Actionable cost & hygiene audit**: Exact line-numbered `HIGH` / `MED` / `LOW` findings covering missing `concurrency` cancellation, missing `timeout-minutes`, uncached setup steps, raw `npm install`, expensive matrix runners, `fetch-depth: 0`, broad/missing `permissions`, unpinned action refs, and unsafe `pull_request_target` patterns.
+- **Runner Cost Breakdown** ranks jobs by their share of known weighted minutes. Mixed matrices use each platform’s multiplier. Unknown runners and dynamic matrices are excluded from the cost estimate.
+- **Copy Markdown PR Audit Summary** copies the selected workflow’s DAG waves, potential savings at equal duration on Linux, and all `HIGH` / `MED` findings. A `.md` download is available if clipboard access fails.
+- **Dependency and step checks** flag unknown `needs` IDs with the closest available suggestion by Levenshtein distance and mark repeated step names within a job as `LOW`.
+- **Actionable cost & hygiene audit** provides line-numbered `HIGH` / `MED` / `LOW` findings covering missing `concurrency` cancellation, missing `timeout-minutes`, uncached setup steps, raw `npm install`, expensive matrix runners, `fetch-depth: 0`, broad/missing `permissions`, unpinned action refs, and unsafe `pull_request_target` patterns.
 - **Inspectable YAML patches & reports**: Preview unified diffs for deterministic fixes, re-parse patched YAML to verify validity, download `.patch` / `.yml`, or export JSON and standalone offline HTML reports.
 - **Limits**: Runner multipliers are illustrative assumptions and may differ by GitHub plan or policy changes. Generated YAML patches do not guarantee preservation of complex YAML anchors or comments — review diffs before committing.
 
@@ -42,6 +48,6 @@ npm run build
 npm run preview
 ```
 
-Tests cover workflow parsing, cycle detection, matrix expansion, all audit rules, clean-workflow zero false positives, patch re-parse validity, and bilingual UI flows (`40/40` passing).
+Tests cover workflow parsing, dependency checks, matrix expansion, runner costs, Markdown escaping and counts, all audit rules, patch validity, and bilingual UI flows.
 
 [MIT](LICENSE) © Fcp888

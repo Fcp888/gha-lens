@@ -28,6 +28,8 @@ jobs:
       - uses: third/party@main
       - run: hello
       - run: hello
+      - { name: Check, run: lint }
+      - { name: Check, run: test }
 `
 const w=parseWorkflow(fixture,'ci.yml')
 const findings=audit(w)
@@ -47,6 +49,26 @@ it('pins diagnostics to source keys including nested values',()=>{
   expect(lines('duplicate')).toEqual([6,22])
   expect(lines('pin')).toEqual([18,19,20])
   expect(findings.find(f=>f.rule==='target')).toMatchObject({severity:'HIGH',line:10})
+})
+it('flags repeated names at their own keys within a job, ignoring blanks and unnamed steps',()=>{
+  const source=`jobs:
+  ci:
+    steps:
+      - { name: Check, run: lint }
+      - run: test
+        name: " Check "
+      - { name: Check, uses: actions/checkout@v4 }
+      - { name: " ", run: a }
+      - { name: "", run: b }
+      - { run: c }
+      - { run: d }
+  release:
+    steps: [{ name: Check, run: publish }]`
+  const duplicates=audit(parseWorkflow(source)).filter(f=>f.rule==='duplicateName')
+  expect(duplicates).toMatchObject([
+    {line:6,step:1,job:'ci',severity:'LOW',fix:false},
+    {line:7,step:2,job:'ci',severity:'LOW',fix:false}
+  ])
 })
 it('respects explicitly safe checkout refs, SHA pins and automatic Go caching',()=>{
   const safe=fixture.replace('github.event.pull_request.head.sha','github.sha').replace('go@v3','go@v5').replace('party@main','party@'+'b'.repeat(40))
