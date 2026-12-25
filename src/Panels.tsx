@@ -117,11 +117,11 @@ export function Panels(props: Props & { tab: number; setTab: (tab: number) => vo
   const [filter, select] = useState('ALL')
   const fixCount = new Set(issues.filter(f => f.fix).map(f => f.rule)).size
   return <section className="panel">
-    <div className="bar tabs">
-      <button className={!tab ? 'selected' : ''} onClick={() => setTab(0)}><ScanSearch />{zh ? '审计发现' : 'Findings'} <b>{issues.length}</b></button>
-      <button className={tab === 1 ? 'selected' : ''} title={fixCount ? (zh ? `${fixCount} 类可自动修复` : `${fixCount} auto-fixable rule(s)`) : undefined} onClick={() => setTab(1)}><FileDiff />{zh ? '修复补丁' : 'Patch diff'}{!!fixCount && <i className="tabDot" aria-hidden="true" />}</button>
-      <button className={tab === 2 ? 'selected' : ''} onClick={() => setTab(2)}><FileCode2 />{zh ? '源文件' : 'Source'}</button>
-      {!tab && <select aria-label="Severity" value={filter} onChange={e => select(e.target.value)}>{['ALL', 'HIGH', 'MED', 'LOW'].map(s =>
+    <div className="bar tabs" role="tablist" aria-label={zh ? '分析面板' : 'Analysis panels'}>
+      <button role="tab" aria-selected={!tab} className={!tab ? 'selected' : ''} onClick={() => setTab(0)}><ScanSearch />{zh ? '审计发现' : 'Findings'} <b>{issues.length}</b></button>
+      <button role="tab" aria-selected={tab === 1} className={tab === 1 ? 'selected' : ''} title={fixCount ? (zh ? `${fixCount} 类可自动修复` : `${fixCount} auto-fixable rule(s)`) : undefined} onClick={() => setTab(1)}><FileDiff />{zh ? '修复补丁' : 'Patch diff'}{!!fixCount && <i className="tabDot" aria-hidden="true" />}</button>
+      <button role="tab" aria-selected={tab === 2} className={tab === 2 ? 'selected' : ''} onClick={() => setTab(2)}><FileCode2 />{zh ? '源文件' : 'Source'}</button>
+      {!tab && <select aria-label={zh ? '严重级别' : 'Severity'} value={filter} onChange={e => select(e.target.value)}>{['ALL', 'HIGH', 'MED', 'LOW'].map(s =>
         <option key={s} value={s}>{s === 'ALL' ? (zh ? '全部级别' : 'All levels') : s} ({issues.filter(f => f.severity === s || s === 'ALL').length})</option>)}</select>}
     </div>
     {!tab ? <Findings lang={lang} open={open} issues={issues.filter(f => filter === 'ALL' || f.severity === filter)} /> :

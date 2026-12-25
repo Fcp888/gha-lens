@@ -1,4 +1,4 @@
-import { parseDocument } from 'yaml'
+import { isMap, parseDocument } from 'yaml'
 import { createTwoFilesPatch } from 'diff'
 import { audit, type Rule } from './auditor'
 import { fingerprint, parseWorkflow, type Workflow } from './workflow'
@@ -18,6 +18,8 @@ export function patch(w:Workflow, selected?:Rule[]) {
       case 'timeout': doc.setIn(['jobs',f.job!,'timeout-minutes'],30); break
       case 'npm': doc.setIn([...step,'run'],'npm ci'); break
       case 'cache': {
+        const withNode = doc.getIn([...step,'with'],true)
+        if (withNode !== undefined && !isMap(withNode)) throw Error('Unsupported with block')
         const node = /^actions\/setup-node@/i.test(String(doc.getIn([...step,'uses'])))
         doc.setIn([...step,'with','cache'],node?'npm':'pip')
         break

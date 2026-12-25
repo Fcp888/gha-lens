@@ -71,9 +71,9 @@ function runner(raw: unknown, values: Obj): Run {
     }))
   const label = labels.join(', ')
   const platform = labels.length !== 1 || object(raw) || label.includes('${{') ? undefined
-    : /^ubuntu-(?:latest|\d+\.\d+)(?:-arm)?$/i.test(label) ? 'linux'
+    : /^ubuntu-(?:slim|(?:latest|\d+\.\d+)(?:-arm)?)$/i.test(label) ? 'linux'
     : /^windows-(?:latest|\d+(?:-arm)?)$/i.test(label) ? 'windows'
-    : /^macos-(latest|\d+)(-intel)?$/i.test(label) ? 'mac' : undefined
+    : /^macos-(?:latest|\d+)(?:-(?:intel|x?large))?$/i.test(label) ? 'mac' : undefined
   return { values, label, platform }
 }
 

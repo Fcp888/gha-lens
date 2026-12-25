@@ -11,11 +11,11 @@ import { dropped, importEntry, yamlFile, type Input, type ImportEntry } from './
 import { diagnosticHint, diagnosticText, report } from './lib/report'
 import { demoMeta, demos, starterWorkflow } from './demo'
 
-function Modal({ title, close, children, wide = false }: { title: string; close: () => void; children: ReactNode; wide?: boolean }) {
+function Modal({ title, close, closeLabel = 'Close', children, wide = false }: { title: string; close: () => void; closeLabel?: string; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { ref.current?.showModal() }, [])
   return <dialog ref={ref} className={wide ? 'wide' : ''} onCancel={close} onClick={e => { if (e.target === ref.current) close() }}>
-    <div><div className="bar"><h2>{title}</h2><button aria-label="Close" onClick={close}><X /></button></div>
+    <div><div className="bar"><h2>{title}</h2><button aria-label={closeLabel} onClick={close}><X /></button></div>
       <div className="pad">{children}</div></div>
   </dialog>
 }
@@ -92,7 +92,7 @@ export function App() {
   const invalid = !!w && w.diagnostics.some(d => d.code === 'yaml')
   const partial = !!stats && (!!stats.unknown || stats.dynamic)
   const meta = demo && w ? demoMeta[w.file] : undefined
-  const modalProps = { close }
+  const modalProps = { close, closeLabel: t('关闭', 'Close') }
   return <div className="app"
     onDragOver={e => { e.preventDefault(); if (e.dataTransfer.types.includes('Files')) drag(true) }}
     onDragLeave={e => { if (!e.relatedTarget) drag(false) }}
@@ -102,11 +102,12 @@ export function App() {
       <div className="brand"><img src="./mark.svg" alt="" />gha-lens</div>
       <div className="headerRight">
         <span className="offline"><i />{t('本地离线分析', 'Local analysis')}</span>
-        <div className="lang"><button className={zh ? 'on' : ''} onClick={() => language('zh')}>中文</button><button className={!zh ? 'on' : ''} onClick={() => language('en')}>EN</button></div>
+        <div className="lang" role="group" aria-label={t('语言切换', 'Language')}><button className={zh ? 'on' : ''} aria-pressed={zh} onClick={() => language('zh')}>中文</button><button className={!zh ? 'on' : ''} aria-pressed={!zh} onClick={() => language('en')}>EN</button></div>
         <button className="outline" title={t('估算设置', 'Estimates')} onClick={() => show('rates')}><SlidersHorizontal />{t('估算设置', 'Estimates')}</button>
         <button className="primary" title={t('导出报告', 'Export')} disabled={empty} onClick={() => show('export')}><Download />{t('导出报告', 'Export')}</button>
       </div>
     </header>
+    {error && <button role="alert" className="notice alertTop" onClick={() => fail('')}>{error}<X /></button>}
     <div className="workspace">
       <aside>
         <div className="sidehead"><h2><FolderOpen />{t('工作流', 'Workflows')}</h2><b>{data.length}</b></div>
@@ -116,7 +117,7 @@ export function App() {
             <button onClick={() => switchFile(i)} title={demo && demoMeta[item.file] ? `${item.file} — ${zh ? demoMeta[item.file].zh : demoMeta[item.file].en}` : item.file}><FileCode2 /><span>{item.file}</span>
               {item.diagnostics.length ? <CircleAlert className="red" /> : flags.length ? <b>{flags.length}</b> : <CheckCircle2 className="green" />}
             </button>
-            {!demo && <button aria-label={'Remove ' + item.file} onClick={() => {
+            {!demo && <button aria-label={t('移除 ' + item.file, 'Remove ' + item.file)} onClick={() => {
               const rest = inputs.filter((_, n) => n !== i)
               if (!rest.length) replace([])
               else { load(rest); setPanelTab(0); select(Math.max(0, index - (i <= index ? 1 : 0))) }
@@ -154,7 +155,6 @@ export function App() {
           })}
         </div>
       </main> : <main key={index + '-' + w!.file + '-' + inputs.length}>
-        {error && <button role="alert" className="notice" onClick={() => fail('')}>{error}<X /></button>}
         <div className="heading"><h1>{w!.name}</h1>{demo && <span className="sample">{t('示例', 'Demo')}</span>}
           {!invalid && <CopySummary key={lang + JSON.stringify(rates)} w={w!} rates={rates} lang={lang} calls={calls} />}
         </div>

@@ -111,6 +111,20 @@ it('escapes HTML, exports JSON and excludes shell source',()=>{
   expect(JSON.parse(json).workflows[0].findings.length).toBe(findings.length)
   expect(json).not.toContain('run: hello')
 })
+it('does not auto-fix cache when with is null or an array',()=>{
+  const w=parseWorkflow(`on: push
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: null
+      - uses: actions/setup-python@v5
+        with: []`)
+  const cacheFindings=audit(w).filter(f=>f.rule==='cache')
+  expect(cacheFindings.map(f=>f.fix)).toEqual([false,false])
+  expect(patch(w,['cache']).diff).toBe('')
+})
 it('provides plain-language rule meanings and friendly diagnostic hints',()=>{
   expect(Object.keys(rules).every(r=>meaning(r as keyof typeof rules,'zh') && meaning(r as keyof typeof rules,'en'))).toBe(true)
   expect(diagnosticHint(parseWorkflow('name: CI').diagnostics[0],true)).toContain('jobs:')

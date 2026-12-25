@@ -1,4 +1,4 @@
-import { fingerprint, map, str, type Workflow, type Job } from './workflow'
+import { fingerprint, map, object, str, type Workflow, type Job } from './workflow'
 
 export type Lang = 'zh' | 'en'
 // [severity, zhTitle, enTitle, zhFix, enFix, zhWhy, enWhy]
@@ -113,7 +113,7 @@ export function audit(w: Workflow) {
       if (setup && !cached && !cfg.cache) {
         const go = setup[1].toLowerCase() === 'go'
         const auto = go && cfg.cache === undefined && /^v(?:[5-9]|\d{2,})\b/.test(setup[2])
-        if (!auto) add('cache', at('uses'), j, i, !go && cfg.cache === undefined && (!s.raw.with || typeof s.raw.with === 'object'))
+        if (!auto) add('cache', at('uses'), j, i, !go && cfg.cache === undefined && (s.raw.with === undefined || object(s.raw.with)))
       }
       if (/(?:^|\n|&&|\|\||;)\s*npm\s+(?:install|i)(?=\s|$)/.test(s.run)) {
         add('npm', at('run'), j, i, /^npm install$/.test(s.run.trim()))

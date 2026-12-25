@@ -100,6 +100,14 @@ it('resolves matrix labels but never prices reusable or self-hosted work',()=>{
   expect(estimate(w).unknown).toBe(2)
   expect(estimate(parseWorkflow('jobs: {a: {runs-on: [self-hosted, linux]}}')).unknown).toBe(1)
 })
+it('recognizes ubuntu-slim and large macOS hosted runner labels',()=>{
+  const w=parseWorkflow(`jobs:
+  a: {runs-on: ubuntu-slim}
+  b: {runs-on: macos-14-large}
+  c: {runs-on: macos-15-xlarge}
+  d: {runs-on: macos-latest-large}`)
+  expect(w.jobs.map(j=>j.runs[0].platform)).toEqual(['linux','mac','mac','mac'])
+})
 it('marks dynamic matrices as unknown and bounds huge products',()=>{
   const w=parseWorkflow('jobs:\n  ci:\n    strategy:\n      matrix: ${{ fromJSON(inputs.matrix) }}')
   expect(estimate(w)).toMatchObject({count:0,dynamic:true})

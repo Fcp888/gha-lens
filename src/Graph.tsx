@@ -51,7 +51,7 @@ export function Graph({ w, rates, issues, zh, open, calls, jump }: Props) {
       <span>{zh ? '×N 为矩阵次数，N× 为计费倍率 · 点击节点查看原因与修法' : '×N matrix runs, N× billing rate · Click a job for details & fixes'}</span>
     </div>
     <div className="canvas">
-      <svg className={'network ' + (rows < 3 ? 'short' : rows > 3 ? 'tall' : '')} viewBox={`0 0 900 ${vh}`} aria-label="DAG"
+      <svg className={'network ' + (rows < 3 ? 'short' : rows > 3 ? 'tall' : '')} viewBox={`0 0 900 ${vh}`} aria-label={zh ? '任务依赖图' : 'DAG'}
         onPointerDown={e => {
           if ((e.target as Element).closest('button')) return
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -115,10 +115,10 @@ export function Graph({ w, rates, issues, zh, open, calls, jump }: Props) {
         </g>
       </svg>
       <div className="zoom">
-        <button aria-label="Zoom out" onClick={() => change(.8)}><Minus /></button>
+        <button aria-label={zh ? '缩小' : 'Zoom out'} onClick={() => change(.8)}><Minus /></button>
         <small>{Math.round(scale * 100)}%</small>
-        <button aria-label="Zoom in" onClick={() => change(1.25)}><Plus /></button>
-        <button aria-label="Reset view" onClick={() => { setZoom(1); pan({ x: 0, y: 0 }) }}><Maximize /></button>
+        <button aria-label={zh ? '放大' : 'Zoom in'} onClick={() => change(1.25)}><Plus /></button>
+        <button aria-label={zh ? '重置视图' : 'Reset view'} onClick={() => { setZoom(1); pan({ x: 0, y: 0 }) }}><Maximize /></button>
       </div>
     </div>
   </section>
